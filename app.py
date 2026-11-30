@@ -92,14 +92,12 @@ def emails_da_unidade(unidade_row):
     return [e.strip() for e in bruto.split(";") if e.strip()]
 
 
-def _cobranca_da_unidade(condominio_id, unidade_row):
+def _cobrancas_da_unidade(condominio_id, unidade_row):
     contato = contato_da_unidade(unidade_row)
     try:
-        return condomob.consultar_cobranca_aberta(
+        return condomob.listar_cobrancas_abertas(
             condominio_id, unidade_row.get("unidade"), contato["cpf_cnpj"]
         )
-    except condomob.CobrancaNaoEncontrada:
-        return None
     except requests.RequestException:
         # Falha pontual da Condomob (timeout, 500, etc) numa unidade não
         # deve derrubar a lista inteira — essa unidade só fica sem dados.
@@ -107,23 +105,31 @@ def _cobranca_da_unidade(condominio_id, unidade_row):
             "Condomob falhou pra unidade %s (condomínio %s)",
             unidade_row.get("unidade"), condominio_id, exc_info=True,
         )
-        return None
+        return []
 
 
 def marcar_unidades_com_cobranca(condominio_id, unidades):
-    """Consulta a Condomob em paralelo para saber quais unidades têm boleto
-    em aberto, marcando cada dict com `tem_cobranca` e `vencimento_mes`
-    (usado para o filtro por mês de vencimento na tela)."""
+    """Consulta a Condomob em paralelo e marca cada unidade com as cobranças
+    em aberto (`cobrancas`, da mais antiga para a mais recente),
+    `tem_cobranca` e `meses_vencimento` (usado no filtro por mês da tela)."""
     with ThreadPoolExecutor(max_workers=10) as pool:
-        cobrancas = pool.map(
-            lambda u: _cobranca_da_unidade(condominio_id, u), unidades
+        listas = pool.map(
+            lambda u: _cobrancas_da_unidade(condominio_id, u), unidades
         )
-    for unidade_row, cobranca in zip(unidades, cobrancas):
-        unidade_row["tem_cobranca"] = cobranca is not None
-        vencimento = cobranca.get("vencimento") if cobranca else None
-        unidade_row["vencimento"] = vencimento
-        unidade_row["vencimento_mes"] = vencimento[:7] if vencimento else None
+    for unidade_row, cobrancas in zip(unidades, listas):
+        unidade_row["cobrancas"] = cobrancas
+        unidade_row["tem_cobranca"] = bool(cobrancas)
+        unidade_row["meses_vencimento"] = sorted(
+            {c["vencimento"][:7] for c in cobrancas if c.get("vencimento")}
+        )
     return unidades
+
+
+def _mes_da_requisicao():
+    """Mês de vencimento (YYYY-MM) escolhido no filtro da tela ao vivo:
+    define qual boleto vai quando a unidade tem mais de um em aberto."""
+    mes = (request.values.get("mes") or "").strip()
+    return mes if len(mes) == 7 and mes[4] == "-" else None
 
 
 def _mes_arquivo(vencimento):
@@ -144,7 +150,10 @@ def _dados_cobranca_2via(condominio_id, unidade, contato, vencimento_override=No
     do contexto de request (ex: thread pool)."""
     try:
         cobranca = dict(
-            condomob.consultar_cobranca_aberta(condominio_id, unidade, contato["cpf_cnpj"])
+            condomob.consultar_cobranca_aberta(
+                condominio_id, unidade, contato["cpf_cnpj"],
+                mes_arquivo or _mes_arquivo(vencimento_override),
+            )
         )
     except condomob.CobrancaNaoEncontrada:
         cobranca = {"vencimento": None, "valor": None, "pix": "", "linhaDigitavel": ""}
@@ -429,7 +438,7 @@ def ver_condominio(condominio_id):
 
     unidades = supabase_client.get_unidades(condominio_id)
     marcar_unidades_com_cobranca(condominio_id, unidades)
-    meses = sorted({u["vencimento_mes"] for u in unidades if u["vencimento_mes"]})
+    meses = sorted({m for u in unidades for m in u["meses_vencimento"]})
     mes_selecionado = request.args.get("mes", "")
     return render_template(
         "condominio.html",
@@ -455,7 +464,7 @@ def ver_boleto(condominio_id, unidade):
     cobranca = None
     try:
         cobranca = condomob.consultar_cobranca_aberta(
-            condominio_id, unidade, contato["cpf_cnpj"]
+            condominio_id, unidade, contato["cpf_cnpj"], _mes_da_requisicao()
         )
     except condomob.CobrancaNaoEncontrada as e:
         erro = str(e)
@@ -704,7 +713,7 @@ def _responder_envio(sucesso, mensagem, status_erro, rota_volta, condominio_id):
     return redirect(url_for(rota_volta, condominio_id=condominio_id))
 
 
-def _processar_envio_ao_vivo(condominio, unidade_row, canal):
+def _processar_envio_ao_vivo(condominio, unidade_row, canal, mes=None):
     """Envia o boleto em aberto (Condomob) de uma unidade pelos canais
     escolhidos. Devolve (sucesso, mensagem, status_http_se_erro)."""
     unidade = unidade_row.get("unidade")
@@ -717,14 +726,15 @@ def _processar_envio_ao_vivo(condominio, unidade_row, canal):
         return False, erro, 400
 
     try:
-        cobranca = condomob.consultar_cobranca_aberta(condominio["id"], unidade, contato["cpf_cnpj"])
+        cobranca = condomob.consultar_cobranca_aberta(condominio["id"], unidade, contato["cpf_cnpj"], mes)
     except condomob.CobrancaNaoEncontrada:
         for email in emails:
             _registrar_log_envio(condominio, unidade, email, False, mensagem_erro="Sem cobrança em aberto")
         for telefone in telefones:
             _registrar_log_envio(condominio, unidade, telefone, False,
                                  mensagem_erro="Sem cobrança em aberto", tipo="whatsapp")
-        return False, f"Unidade {unidade} não possui cobrança em aberto.", 400
+        sufixo = f" com vencimento em {mes[5:]}/{mes[:4]}" if mes else ""
+        return False, f"Unidade {unidade} não possui cobrança em aberto{sufixo}.", 400
 
     enviados, ja_enviados, falhas = [], [], []
     for email in emails:
@@ -763,7 +773,9 @@ def enviar_individual(condominio_id, unidade):
     if not condominio or not unidade_row:
         return _responder_envio(False, "Unidade não encontrada.", 404, "ver_condominio", condominio_id)
 
-    sucesso, mensagem, status = _processar_envio_ao_vivo(condominio, unidade_row, _canal_da_requisicao())
+    sucesso, mensagem, status = _processar_envio_ao_vivo(
+        condominio, unidade_row, _canal_da_requisicao(), _mes_da_requisicao()
+    )
     return _responder_envio(sucesso, mensagem, status, "ver_condominio", condominio_id)
 
 
@@ -775,9 +787,10 @@ def enviar_massa(condominio_id):
         return redirect(url_for("index"))
 
     canal = _canal_da_requisicao()
+    mes = _mes_da_requisicao()
     resultados = []
     for unidade_row in supabase_client.get_unidades(condominio_id):
-        _, mensagem, _ = _processar_envio_ao_vivo(condominio, unidade_row, canal)
+        _, mensagem, _ = _processar_envio_ao_vivo(condominio, unidade_row, canal, mes)
         resultados.append({"unidade": unidade_row.get("unidade"), "status": mensagem})
 
     return render_template(
