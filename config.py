@@ -51,6 +51,9 @@ COEXY_PHONE_NUMBER_ID = _env("COEXY_PHONE_NUMBER_ID", "529844196870875")
 COEXY_META_PROXY_URL = _env("COEXY_META_PROXY_URL", "https://api.coexy.com.br/functions/v1/meta-proxy").rstrip("/")
 COEXY_TEMPLATE_BOLETO = _env("COEXY_TEMPLATE_BOLETO", "boleto_condominio_pdf")
 
+# Chave dos endereços /api/bot usados pela Bia (n8n). Sem ela, essas rotas respondem 503.
+BOT_API_KEY = _env("BOT_API_KEY")
+
 
 def load_condominios():
     with open(BASE_DIR / "config" / "condominios.json", encoding="utf-8") as f:

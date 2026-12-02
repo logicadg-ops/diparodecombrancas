@@ -17,6 +17,7 @@ from services import (
     supabase_client,
     whatsapp_service,
 )
+from services.bot_api import bp as bot_api_bp
 
 app = Flask(__name__)
 app.secret_key = config.FLASK_SECRET_KEY
@@ -24,6 +25,8 @@ app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024
 # Atrás do proxy da Heroku (TLS termina lá), sem isso url_for(_external=True)
 # geraria links http:// em vez de https://.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+# Endereços da Bia (n8n): protegidos por chave própria (X-Bot-Key), não por login.
+app.register_blueprint(bot_api_bp)
 
 ROTAS_PUBLICAS = {
     "login",
@@ -46,7 +49,7 @@ def _filtro_data_br(valor_iso):
 
 @app.before_request
 def exigir_login():
-    if request.endpoint in ROTAS_PUBLICAS or request.endpoint is None:
+    if request.endpoint in ROTAS_PUBLICAS or request.endpoint is None or request.blueprint == "bot_api":
         return
     if not session.get("usuario_email"):
         return redirect(url_for("login", next=request.path))
