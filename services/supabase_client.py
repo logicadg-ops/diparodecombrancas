@@ -347,3 +347,17 @@ def registrar_envio(
         timeout=15,
     )
     resp.raise_for_status()
+
+
+def codigos_condominios_nao_atendidos():
+    """Códigos (ID do condomínio no Condomob) da tabela
+    `condominios_nao_atendidos` com `ativo = true`. Usado pela Bia para não
+    atender condomínios que não são da Condomais."""
+    resp = requests.get(
+        f"{config.SUPABASE_URL}/rest/v1/condominios_nao_atendidos",
+        headers=_headers(),
+        params={"select": "codigo", "ativo": "eq.true"},
+        timeout=10,
+    )
+    resp.raise_for_status()
+    return {str(r["codigo"]).strip() for r in resp.json() if r.get("codigo") is not None}

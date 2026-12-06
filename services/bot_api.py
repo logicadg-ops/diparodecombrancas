@@ -13,10 +13,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import requests
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 
 import config
-from services import condomob
+from services import condomob, supabase_client
 
 bp = Blueprint("bot_api", __name__, url_prefix="/api/bot")
 
@@ -114,6 +114,27 @@ def _fim(motivo, orientacao):
     return jsonify(ok=False, motivo=motivo, orientacao=orientacao)
 
 
+MSG_NAO_ATENDIDO = (
+    "Este condomínio não é atendido pela Condomais. Informe isso com educação e "
+    "oriente a pessoa a procurar a administradora ou o síndico do condomínio. "
+    "NÃO informe valores, unidades nem boletos."
+)
+
+
+def _codigo(u):
+    return str(u.get("condominio") or "").strip()
+
+
+def _nao_atendidos():
+    """Conjunto de códigos não atendidos. Se o Supabase falhar, devolve vazio
+    (a Bia segue atendendo normalmente) e registra o erro no log."""
+    try:
+        return supabase_client.codigos_condominios_nao_atendidos()
+    except Exception:
+        current_app.logger.exception("Falha ao ler condominios_nao_atendidos")
+        return set()
+
+
 @bp.post("/unidades-telefone")
 def rota_unidades_telefone():
     """Identifica o morador pelo número do WhatsApp (sem CPF: só nome do
@@ -158,6 +179,14 @@ def rota_consultar_debitos():
     if resp_cpf.status_code >= 400 or not do_cpf:
         return _fim("cpf_nao_encontrado", "Nenhuma unidade encontrada para este CPF/CNPJ. Peça para conferir o número; se estiver certo, ofereça encaminhar para um atendente.")
 
+    # Condomínios que a Condomais não atende: se o CPF só tem unidades neles,
+    # responde a mensagem padrão; se tem também em atendidos, ignora os outros.
+    nao_atendidos = _nao_atendidos()
+    if nao_atendidos:
+        do_cpf = [u for u in do_cpf if _codigo(u) not in nao_atendidos]
+        if not do_cpf:
+            return _fim("condominio_nao_atendido", MSG_NAO_ATENDIDO)
+
     do_telefone = {f"{u.get('condominio')}|{u.get('unidade')}" for u in unidades_do_telefone(dados.get("telefone"))}
     confirmadas = [u for u in do_cpf if f"{u.get('condominio')}|{u.get('unidade')}" in do_telefone]
     if not confirmadas:
@@ -201,7 +230,7 @@ def rota_consultar_debitos():
                 "link_boleto": c.get("link") or None,
                 "pix_copia_e_cola": c.get("pix") or None,
             })
-        com_cobranca.append({"condominio": u.get("nome"), "unidade": u.get("unidade"), "cobrancas": itens})
+        com_cobranca.append({"condominio": u.get("nome"), "codigo_condominio": _codigo(u), "unidade": u.get("unidade"), "cobrancas": itens})
 
     return jsonify(
         ok=True,
