@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Base da Bia{% endblock %}
+{% block body_class %}pagina-larga tela-cadastro{% endblock %}
+{% block content %}
+  <section class="ct-cabecalho">
+    <p class="ct-eyebrow">Atendimento / WhatsApp</p>
+    <div class="cad-topo">
+      <div>
+        <h2 class="ct-titulo">Base da Bia</h2>
+        <p class="ct-subtitulo">O que a assistente responde aos moradores além de boletos. Cada ficha vale para um condomínio ou para todos (Geral).</p>
+      </div>
+      <a href="{{ url_for('base_bia.nova', condominio=filtro) }}" class="btn ct-btn-massa">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        Nova ficha
+      </a>
+    </div>
+  </section>
+
+  {% if not tabela_ok %}
+    <div class="ct-painel">
+      <strong>A tabela das fichas ainda não existe no Supabase.</strong>
+      <p class="muted">Abra o Supabase → SQL Editor, rode o conteúdo do arquivo <code>sql/bia_fichas.sql</code> e recarregue esta página.</p>
+    </div>
+  {% endif %}
+
+  <section class="kpis">
+    <div class="kpi">
+      <div class="kpi-label"><span class="kpi-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span>Fichas ativas</div>
+      <div class="kpi-valor">{{ total_ativas }}</div>
+      <div class="kpi-rodape">que a Bia consulta</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label"><span class="kpi-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>Gerais</div>
+      <div class="kpi-valor">{{ total_gerais }}</div>
+      <div class="kpi-rodape">valem para todos</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label"><span class="kpi-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"/></svg></span>Condomínios com ficha</div>
+      <div class="kpi-valor">{{ condominios_com_ficha }}</div>
+      <div class="kpi-rodape">de {{ total_condominios }} cadastrados</div>
+    </div>
+  </section>
+
+  <div class="ct-tabela-wrap">
+    <div class="tabela-toolbar">
+      <div class="busca">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="bb-busca" placeholder="Buscar por assunto ou resposta…" autocomplete="off">
+      </div>
+      <select id="bb-cond">
+        <option value="">Todos os condomínios</option>
+        <option value="geral" {% if filtro == 'geral' %}selected{% endif %}>Geral (todos)</option>
+        {% for c in condominios %}
+          <option value="{{ c.id }}" {% if filtro == c.id|string %}selected{% endif %}>{{ c.nome }}</option>
+        {% endfor %}
+      </select>
+      <select id="bb-status">
+        <option value="">Ativas e inativas</option>
+        <option value="1">Só ativas</option>
+        <option value="0">Só inativas</option>
+      </select>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Condomínio</th>
+          <th>Assunto</th>
+          <th class="ocultar-mobile">O que a Bia responde</th>
+          <th>Atendente</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="bb-linhas">
+        {% for f in fichas %}
+          {% set alvo = 'geral' if f.condominio_id is none else f.condominio_id|string %}
+          <tr data-busca="{{ (f.assunto ~ ' ' ~ f.resposta ~ ' ' ~ (f.pedir or ''))|lower }}" data-cond="{{ alvo }}" data-ativo="{{ '1' if f.ativo else '0' }}">
+            <td>
+              {% if f.condominio_id is none %}
+                <span class="cad-status cad-status-ativo">Geral</span>
+              {% else %}
+                <span class="ct-nome">{{ f.condominio_nome or f.condominio_id }}</span>
+              {% endif %}
+            </td>
+            <td><strong>{{ f.assunto }}</strong>{% if f.pedir %}<br><span class="muted">Pedir: {{ f.pedir|truncate(80) }}</span>{% endif %}</td>
+            <td class="ocultar-mobile muted" style="max-width: 420px;">{{ f.resposta|truncate(160) }}</td>
+            <td>{% if f.encaminhar %}Sim{% else %}<span class="muted">Não</span>{% endif %}</td>
+            <td><span class="cad-status cad-status-{{ 'ativo' if f.ativo else 'inativo' }}">{{ 'Ativa' if f.ativo else 'Inativa' }}</span></td>
+            <td>
+              <div class="cad-acoes">
+                <a href="{{ url_for('base_bia.editar', id_ficha=f.id) }}" class="btn-ver-boleto">Editar</a>
+                <details class="menu-acoes">
+                  <summary title="Mais ações"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></summary>
+                  <div class="menu-acoes-lista">
+                    <a href="{{ url_for('base_bia.nova', copiar=f.id) }}">Copiar para outro condomínio</a>
+                    <form method="post" action="{{ url_for('base_bia.alternar', id_ficha=f.id, condominio=filtro) }}">
+                      <button type="submit">{{ 'Desativar' if f.ativo else 'Ativar' }}</button>
+                    </form>
+                    <hr>
+                    <form method="post" action="{{ url_for('base_bia.excluir_ficha', id_ficha=f.id, condominio=filtro) }}" data-nome="{{ f.assunto }}"
+                          onsubmit="return confirm('Excluir a ficha &quot;' + this.dataset.nome + '&quot;?\n\nSe quiser só tirar do ar, use Desativar.');">
+                      <button type="submit" class="perigo">Excluir</button>
+                    </form>
+                  </div>
+                </details>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        <tr id="bb-vazio" {% if fichas %}hidden{% endif %}>
+          <td colspan="6" class="ct-vazio">
+            {% if fichas %}Nenhuma ficha com esses filtros.{% else %}Nenhuma ficha ainda. Comece pelas gerais: horário de atendimento, troca de titularidade, nada consta.{% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="tabela-rodape"><span id="bb-contagem"></span></div>
+  </div>
+
+  <script>
+    (function () {
+      const busca = document.getElementById('bb-busca');
+      const cond = document.getElementById('bb-cond');
+      const status = document.getElementById('bb-status');
+      const linhas = document.querySelectorAll('#bb-linhas tr[data-busca]');
+      const vazio = document.getElementById('bb-vazio');
+      const contagem = document.getElementById('bb-contagem');
+      function filtrar() {
+        const q = busca.value.trim().toLowerCase();
+        let visiveis = 0;
+        linhas.forEach((tr) => {
+          const ok = (!q || tr.dataset.busca.includes(q)) &&
+                     (!cond.value || tr.dataset.cond === cond.value) &&
+                     (!status.value || tr.dataset.ativo === status.value);
+          tr.hidden = !ok;
+          if (ok) visiveis++;
+        });
+        if (linhas.length) vazio.hidden = visiveis > 0;
+        contagem.textContent = linhas.length ? `Mostrando ${visiveis} de ${linhas.length} fichas` : '';
+      }
+      busca.addEventListener('input', filtrar);
+      cond.addEventListener('change', filtrar);
+      status.addEventListener('change', filtrar);
+      filtrar();
+      document.addEventListener('click', (ev) => {
+        document.querySelectorAll('details.menu-acoes[open]').forEach((d) => { if (!d.contains(ev.target)) d.removeAttribute('open'); });
+      });
+    })();
+  </script>
+{% endblock %}

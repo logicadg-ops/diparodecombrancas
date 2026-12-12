@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{% if modo == "nova" %}Nova ficha{% else %}Editar ficha{% endif %} - Base da Bia{% endblock %}
+{% block content %}
+  {% set alvo = ficha._alvo|default('', true)|string %}
+  <p><a href="{{ url_for('base_bia.lista', condominio=alvo) }}">&larr; Base da Bia</a></p>
+  <h2>{% if modo == "nova" %}Nova ficha{% else %}Editar ficha{% endif %}</h2>
+  <p class="muted">Escreva como a Bia deve falar com o morador, em frases curtas. Ela usa só o que estiver aqui: não inventa.</p>
+
+  <div class="cartao">
+    <form method="post" class="form-coluna">
+      <label>
+        Condomínio:
+        <select name="condominio" required class="input-largo">
+          <option value="">Selecione…</option>
+          <option value="geral" {% if alvo == 'geral' %}selected{% endif %}>Geral — vale para todos os condomínios</option>
+          {% for c in condominios %}
+            <option value="{{ c.id }}" {% if alvo == c.id|string %}selected{% endif %}>{{ c.nome }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Assunto:
+        <input type="text" name="assunto" value="{{ ficha.assunto or '' }}" required maxlength="200" class="input-largo"
+               placeholder="ex: Mudança, Salão de festas, Horário da piscina, Troca de titularidade">
+      </label>
+      <label>
+        O que a Bia deve responder:
+        <textarea name="resposta" required rows="8" maxlength="3000" class="input-largo" style="width: 100%;"
+                  placeholder="ex: Mudanças são permitidas de segunda a sábado, das 8h às 17h. É preciso avisar a portaria com 48h de antecedência e pagar a taxa de R$ 150,00.">{{ ficha.resposta or '' }}</textarea>
+      </label>
+      <label>
+        O que pedir ao morador (opcional):
+        <textarea name="pedir" rows="3" maxlength="1000" class="input-largo" style="width: 100%;"
+                  placeholder="ex: Data da mudança, nome da transportadora e placa do veículo">{{ ficha.pedir or '' }}</textarea>
+      </label>
+      <label style="flex-direction: row; align-items: center; gap: .5rem;">
+        <input type="checkbox" name="encaminhar" value="1" {% if ficha.encaminhar %}checked{% endif %} style="width: auto;">
+        Depois de responder, encaminhar para um atendente
+      </label>
+      <label style="flex-direction: row; align-items: center; gap: .5rem;">
+        <input type="checkbox" name="ativo" value="1" {% if ficha.ativo is not defined or ficha.ativo %}checked{% endif %} style="width: auto;">
+        Ficha ativa (a Bia usa)
+      </label>
+      <div style="display: flex; gap: .75rem; flex-wrap: wrap;">
+        <button type="submit">Salvar ficha</button>
+        {% if modo == "nova" %}<button type="submit" name="continuar" value="1" class="btn-secundario">Salvar e criar outra</button>{% endif %}
+        <a href="{{ url_for('base_bia.lista', condominio=alvo) }}" class="btn-secundario" style="text-decoration: none; padding: .5rem 1rem;">Cancelar</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

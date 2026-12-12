@@ -17,6 +17,7 @@ from services import (
     supabase_client,
     whatsapp_service,
 )
+from services.base_bia import bp as base_bia_bp
 from services.bot_api import bp as bot_api_bp
 
 app = Flask(__name__)
@@ -27,6 +28,7 @@ app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 # Endereços da Bia (n8n): protegidos por chave própria (X-Bot-Key), não por login.
 app.register_blueprint(bot_api_bp)
+app.register_blueprint(base_bia_bp)
 
 ROTAS_PUBLICAS = {
     "login",

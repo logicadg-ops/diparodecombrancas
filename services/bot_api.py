@@ -16,7 +16,7 @@ import requests
 from flask import Blueprint, Response, current_app, jsonify, request
 
 import config
-from services import condomob, supabase_client
+from services import base_bia, condomob, supabase_client
 
 bp = Blueprint("bot_api", __name__, url_prefix="/api/bot")
 
@@ -242,6 +242,70 @@ def rota_consultar_debitos():
         unidades_com_erro_na_consulta=com_erro,
         nao_consultadas=max(0, len(confirmadas) - len(alvo)),
     )
+
+
+LIMITE_FICHAS = 60
+
+
+def _normalizar(texto):
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(texto or "").lower())
+    return re.sub(r"[^a-z0-9 ]", "", "".join(c for c in t if unicodedata.category(c) != "Mn")).strip()
+
+
+def _condominio_pelo_nome(nome):
+    """Acha o condomínio do cadastro pelo nome dito pelo morador (quando o
+    telefone não está no Condomob). Só devolve se houver um único resultado."""
+    alvo = _normalizar(nome)
+    if len(alvo) < 4:
+        return None
+    achados = [c for c in supabase_client.get_condominios() if alvo in _normalizar(c["nome"])]
+    return achados[0] if len(achados) == 1 else None
+
+
+@bp.post("/consultar-informacoes")
+def rota_consultar_informacoes():
+    """Fichas da tela "Base da Bia": as do(s) condomínio(s) do morador,
+    identificado pelo telefone do WhatsApp, mais as gerais. Informações de
+    regras e processos, sem dados pessoais nem valores de débitos."""
+    dados = request.get_json(silent=True) or {}
+    nao_atendidos = _nao_atendidos()
+    conds = {}
+    for u in unidades_do_telefone(dados.get("telefone")):
+        if _codigo(u) and _codigo(u) not in nao_atendidos:
+            conds[_codigo(u)] = u.get("nome")
+    if not conds and dados.get("condominio"):
+        c = _condominio_pelo_nome(dados.get("condominio"))
+        if c and str(c["id"]) not in nao_atendidos:
+            conds[str(c["id"])] = c["nome"]
+
+    try:
+        fichas = base_bia.listar(condominio_ids=list(conds), somente_ativas=True)
+    except base_bia.TabelaNaoCriada:
+        fichas = []
+    except requests.RequestException:
+        current_app.logger.exception("Falha ao ler bia_fichas")
+        return _fim("erro_base", "Não foi possível consultar as informações agora. Peça desculpas e ofereça encaminhar para um atendente.")
+
+    itens = [{
+        "condominio": "GERAL (todos)" if f["condominio_id"] is None else (f["condominio_nome"] or conds.get(str(f["condominio_id"]))),
+        "assunto": f["assunto"],
+        "resposta": f["resposta"],
+        "pedir_ao_morador": f["pedir"],
+        "encaminhar_depois": f["encaminhar"],
+    } for f in fichas[:LIMITE_FICHAS]]
+
+    if not conds:
+        orientacao = ("Não foi possível saber o condomínio pelo telefone. Se a pergunta for sobre regras de um "
+                      "condomínio, pergunte o nome do condomínio e chame a tool de novo com o campo condominio. "
+                      "As fichas abaixo são gerais.")
+    else:
+        orientacao = ("Responda só com base nas fichas abaixo, usando a do condomínio do morador antes das gerais. "
+                      "Se pedir_ao_morador tiver algo, peça. Se encaminhar_depois for true, chame encaminhar_atendente "
+                      "depois de responder e colher os dados.")
+    orientacao += (" Se nenhuma ficha responder a pergunta, NÃO invente: diga que vai verificar com a equipe e chame "
+                   "encaminhar_atendente com motivo duvida_sem_ficha e a pergunta no assunto.")
+    return jsonify(ok=True, condominios_do_morador=list(conds.values()), fichas=itens, orientacao=orientacao)
 
 
 _LINK_BOLETO = re.compile(r"^https://financeiro\.condomob\.net/public/boleto(?:/download)?\?token=([A-Za-z0-9_\-=%]+)$")
