@@ -288,3 +288,65 @@ svg.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-wid
   .ct-campo, .ct-campo select, .ct-campo input, .filtros input, .filtros select { min-width: 0; width: 100%; }
   .filtros label { width: 100%; }
 }
+
+/* ---------- Atendimentos (CRM) ---------- */
+[hidden] { display: none !important; }
+.at-perigo { color: var(--danger) !important; }
+.at-aviso { background: var(--warn-bg); border: 1px solid #fde68a; color: #78350f; border-radius: var(--radius); padding: .8rem 1rem; margin-bottom: 1.25rem; }
+.at-abas { display: flex; gap: .25rem; margin-top: 1rem; border-bottom: 1px solid var(--border); }
+.at-abas a { padding: .5rem .8rem; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.at-abas a.ativo { color: var(--brand); border-bottom-color: var(--brand); }
+.at-filtros { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+.at-filtros select { max-width: 230px; }
+.at-filtros .at-ativo { border-color: var(--brand); color: var(--brand); background: var(--brand-50); }
+.at-quadro { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: 1rem; align-items: start; overflow-x: auto; padding-bottom: .5rem; }
+.at-coluna { background: #eef0f3; border-radius: var(--radius); padding: .75rem; min-width: 0; }
+.at-coluna h3 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 .75rem; font-size: 13px; }
+.at-cont { color: var(--muted); font-weight: 500; }
+.at-sit { display: inline-flex; align-items: center; gap: .4rem; font-size: 13px; font-weight: 500; }
+.at-sit::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted-2); }
+.at-sit-novo::before { background: var(--warn); } .at-sit-and::before { background: #2a78d6; }
+.at-sit-mor::before { background: #7c5cc4; } .at-sit-fim::before { background: var(--ok); }
+.at-card { display: flex; flex-direction: column; gap: .3rem; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .75rem; margin-bottom: .6rem; text-decoration: none; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
+.at-card:hover, .at-card:focus-visible { border-color: var(--brand); outline: none; }
+.at-card-topo { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; }
+.at-card-motivo { color: var(--brand); font-weight: 500; }
+.at-card-local, .at-card-ret { color: var(--muted); font-size: 12px; }
+.at-card-pe { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px solid var(--border-soft); padding-top: .45rem; margin-top: .2rem; color: var(--muted); font-size: 12px; }
+.at-tag-alta { background: var(--danger-bg); color: var(--danger); border-radius: 999px; padding: 0 .5rem; font-size: 11px; font-weight: 600; }
+.at-vazio { color: var(--muted); font-size: 13px; text-align: center; margin: 1rem 0; }
+.at-etapas { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 0 0 1.25rem; padding: 0; }
+.at-etapas li { background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--border); border-radius: var(--radius-sm); padding: .8rem 1rem; display: flex; flex-direction: column; }
+.at-etapas li.feito { border-top-color: var(--ok); } .at-etapas li.atual { border-top-color: #2a78d6; }
+.at-etapas span, .at-etapas small { color: var(--muted); font-size: 12px; }
+.at-duas { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.25rem; align-items: start; }
+.at-duas .form-coluna input, .at-duas .form-coluna select { width: 100%; }
+.at-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; width: 100%; }
+input[type="datetime-local"] { height: 36px; padding: 0 .75rem; font: 400 14px inherit; font-family: inherit; color: var(--text); background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.at-tempo { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--border); }
+.at-tempo li { position: relative; padding-bottom: 1rem; font-size: 13px; }
+.at-tempo li:last-child { padding-bottom: 0; }
+.at-tempo li::before { content: ""; position: absolute; left: calc(-1rem - 6px); top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); border: 2px solid #fff; }
+.at-tempo time { display: block; color: var(--muted); font-size: 12px; }
+.at-tempo p { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; } .at-tempo small { color: var(--muted); }
+.at-outros { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; font-size: 13px; }
+.at-metades { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.at-barras { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: .55rem .9rem; align-items: center; font-size: 13px; }
+.at-b-trilho { display: flex; align-items: center; gap: .5rem; padding-right: 2rem; }
+.at-b-trilho i { height: 16px; min-width: 2px; background: #2a78d6; border-radius: 0 4px 4px 0; }
+.at-b-trilho b, .at-cols b { font-weight: 500; font-size: 12px; color: var(--text); }
+.at-legenda { display: flex; gap: 1rem; margin: 0 0 .75rem; color: var(--muted); font-size: 13px; }
+.at-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .4rem; }
+.at-semanas { display: flex; gap: .75rem; overflow-x: auto; }
+.at-semana { flex: 1 0 44px; text-align: center; }
+.at-semana:hover { background: var(--bg); }
+.at-cols { height: 175px; display: flex; gap: 2px; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--border); }
+.at-cols span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.at-cols i { width: 18px; border-radius: 4px 4px 0 0; }
+.at-semana small { color: var(--muted); font-size: 12px; }
+@media (max-width: 900px) { .at-duas, .at-metades { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .at-quadro { grid-template-columns: minmax(0, 1fr); } .at-etapas { grid-template-columns: 1fr; gap: .5rem; }
+  .at-linha { grid-template-columns: 1fr; } .at-filtros select { max-width: none; flex: 1; }
+}
+@media (min-width: 901px) { .at-kpis-3 { grid-template-columns: repeat(3, 1fr); } }

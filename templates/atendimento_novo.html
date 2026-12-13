@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Novo atendimento{% endblock %}
+{% block content %}
+  <a class="ct-voltar" href="{{ url_for('atendimentos.lista') }}">&larr; Atendimentos</a>
+  <h2>Novo atendimento</h2>
+  <p class="muted">Para pedidos que chegaram por telefone, e-mail ou balcão. Os da Bia entram sozinhos.</p>
+  <div class="cartao">
+    <form method="post" class="form-coluna">
+      <label>Nome <input type="text" name="nome" value="{{ f.nome or '' }}" required maxlength="200" class="input-largo"></label>
+      <label>Telefone com DDD <input type="tel" name="fone" value="{{ f.fone or '' }}" required class="input-largo" placeholder="(81) 99999-9999"></label>
+      <label>Condomínio e unidade <input type="text" name="local" value="{{ f.local or '' }}" maxlength="200" class="input-largo" placeholder="ex: Ilha de Viva - 703"></label>
+      <label>Motivo <select name="motivo" class="input-largo">{% for k, v in motivos.items() %}<option value="{{ k }}" {{ 'selected' if f.motivo == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Assunto <textarea name="assunto" rows="4" required maxlength="1000" class="input-largo">{{ f.assunto or '' }}</textarea></label>
+      <button type="submit">Criar atendimento</button>
+    </form>
+  </div>
+{% endblock %}

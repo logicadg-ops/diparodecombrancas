@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Atendimento nº {{ a.id }}{% endblock %}
+{% block body_class %}pagina-larga{% endblock %}
+{% block content %}
+  <a class="ct-voltar" href="{{ url_for('atendimentos.lista') }}">&larr; Atendimentos</a>
+  <section class="ct-cabecalho">
+    <p class="ct-eyebrow">Atendimento nº {{ a.id }} · {{ a.motivo_nome }}</p>
+    <div class="cad-topo">
+      <div>
+        <h2 class="ct-titulo">{{ a.nome }}</h2>
+        <p class="ct-subtitulo">{{ a.fone_legivel }}{% if a.local %} · {{ a.local }}{% endif %}</p>
+      </div>
+      <a class="btn ct-btn-massa" href="https://wa.me/{{ a.fone }}" target="_blank" rel="noopener">Abrir no WhatsApp</a>
+    </div>
+  </section>
+  {% include "_atendimentos_sql.html" %}
+
+  {# começo, meio e fim #}
+  <ol class="at-etapas">
+    <li class="feito"><span>Abertura</span><strong>{{ a.aberto_em|datahora }}</strong><small>pedido recebido</small></li>
+    <li class="{{ 'feito' if a.respondido_em else ('atual' if a.aberta) }}"><span>Primeira resposta</span>
+      <strong>{{ a.respondido_em|datahora if a.respondido_em else 'Pendente' }}</strong>
+      <small class="{{ 'at-perigo' if a.resposta_atrasada }}">{% if a.respondido_em %}em {{ a.h_resposta|duracao }}{% elif a.aberta %}esperando há {{ a.h_aberto|duracao }} (meta: {{ meta_resposta }} h){% else %}não registrada{% endif %}</small></li>
+    <li class="{{ 'feito' if not a.aberta else ('atual' if a.respondido_em) }}"><span>{{ 'Conclusão' if a.aberta else a.situacao }}</span>
+      <strong>{{ a.encerrado_em|datahora if a.encerrado_em else ('Em aberto' if a.aberta else '—') }}</strong>
+      <small>{% if a.encerrado_em %}{{ a.desfecho ~ ' · ' if a.desfecho }}em {{ a.h_conclusao|duracao }}{% elif a.aberta %}{{ a.situacao }}{% endif %}</small></li>
+  </ol>
+
+  <div class="at-duas">
+    <div>
+      <div class="cartao">
+        <h3>Pedido</h3>
+        <p style="margin:0">{{ a.assunto }}</p>
+      </div>
+
+      <div class="cartao">
+        <h3>Registrar andamento</h3>
+        <form method="post" action="{{ url_for('atendimentos.andamento', id_=a.id) }}" class="form-coluna" id="f-and">
+          <div class="at-linha">
+            <label>O que aconteceu
+              <select name="tipo">{% for k, v in tipos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+            <label>Quando
+              <input type="datetime-local" name="quando" value="{{ agora.strftime('%Y-%m-%dT%H:%M') }}" min="{{ a.aberto_em.strftime('%Y-%m-%dT%H:%M') }}"></label>
+          </div>
+          <label>Descrição
+            <textarea name="texto" rows="4" maxlength="4000" style="width:100%" placeholder="ex: Enviei a lista de documentos para a troca de titularidade."></textarea></label>
+          <div class="at-linha">
+            <label>Situação
+              <select name="situacao" id="f-sit">{% for s in situacoes %}<option {{ 'selected' if s == a.situacao }}>{{ s }}</option>{% endfor %}</select></label>
+            <label id="f-desf">Resultado
+              <select name="desfecho"><option value="">Selecione…</option>{% for d in desfechos %}<option {{ 'selected' if d == a.desfecho }}>{{ d }}</option>{% endfor %}</select></label>
+          </div>
+          <p class="muted" style="margin:0">Isto só registra o andamento. A mensagem ao morador é enviada por você no WhatsApp.</p>
+          <button type="submit" {{ 'disabled' if not sql_ok }}>Registrar</button>
+        </form>
+      </div>
+    </div>
+
+    <div>
+      <div class="cartao">
+        <h3>Acompanhamento</h3>
+        <form method="post" action="{{ url_for('atendimentos.dados', id_=a.id) }}" class="form-coluna">
+          <label>Responsável
+            <input type="text" name="atendente" list="l-at" value="{{ a.atendente }}" placeholder="Nome ou e-mail" autocomplete="off">
+            <datalist id="l-at">{% for x in atendentes %}<option value="{{ x }}">{% endfor %}</datalist></label>
+          <label>Prioridade
+            <select name="prioridade">{% for p in prioridades %}<option {{ 'selected' if p == a.prioridade }}>{{ p }}</option>{% endfor %}</select></label>
+          <label>Próximo contato
+            <input type="date" name="proximo_contato" value="{{ a.proximo_contato or '' }}"></label>
+          <button type="submit" class="btn-secundario" {{ 'disabled' if not sql_ok }}>Salvar</button>
+        </form>
+      </div>
+
+      <div class="cartao">
+        <h3>Histórico</h3>
+        <ol class="at-tempo">
+          <li><time>{{ a.aberto_em|datahora }}</time><strong>Pedido aberto</strong></li>
+          {% for h in historico %}
+          <li>
+            <time>{{ h.quando|datahora }}</time>
+            <strong>{% if h.tipo == 'situacao' %}{{ h.de }} → {{ h.para }}{% elif h.tipo == 'dados' %}Dados alterados{% else %}{{ tipos.get(h.tipo, h.tipo) }}{% endif %}</strong>
+            {% if h.texto %}<p>{{ h.texto }}</p>{% endif %}
+            {% if h.usuario %}<small>{{ h.usuario }}</small>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+
+      {% if outros %}
+      <div class="cartao">
+        <h3>Outros pedidos deste contato</h3>
+        <ul class="at-outros">{% for o in outros %}<li><a href="{{ url_for('atendimentos.ver', id_=o.id) }}">{{ o.aberto_em.strftime('%d/%m/%Y') }} · {{ o.motivo_nome }}</a> <span class="muted">{{ o.situacao }}</span></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <script>
+    (function () {
+      const sit = document.getElementById('f-sit'), desf = document.getElementById('f-desf');
+      const ajustar = () => {
+        const encerra = sit.value === 'Encerrado';
+        desf.style.visibility = encerra ? '' : 'hidden';
+        desf.querySelector('select').required = encerra;
+      };
+      sit.addEventListener('change', ajustar); ajustar();
+    })();
+  </script>
+{% endblock %}

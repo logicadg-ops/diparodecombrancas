@@ -24,6 +24,8 @@
              class="{{ 'ativo' if ep in ('index', 'ver_condominio', 'ver_condominio_2via', 'lista_whatsapp') }}">Enviar boletos</a>
           <a href="{{ url_for('listar_condominios') }}"
              class="{{ 'ativo' if 'condominio' in ep and not ep.startswith('base_bia.') and ep not in ('ver_condominio', 'ver_condominio_2via') or 'unidade' in ep }}">Condomínios</a>
+          <a href="{{ url_for('atendimentos.lista') }}"
+             class="{{ 'ativo' if ep.startswith('atendimentos.') }}">Atendimentos</a>
           <a href="{{ url_for('base_bia.lista') }}"
              class="{{ 'ativo' if ep.startswith('base_bia.') }}">Base da Bia</a>
           <a href="{{ url_for('historico_emails') }}"

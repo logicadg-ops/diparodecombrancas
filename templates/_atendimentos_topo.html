@@ -1,0 +1,20 @@
+{# Cabeçalho comum das telas de atendimento: aba atual em `aba` #}
+<section class="ct-cabecalho">
+  <p class="ct-eyebrow">Atendimento / WhatsApp</p>
+  <div class="cad-topo">
+    <div>
+      <h2 class="ct-titulo">Atendimentos</h2>
+      <p class="ct-subtitulo">Pedidos que a Bia encaminhou para a equipe, do início ao encerramento.</p>
+    </div>
+    <a href="{{ url_for('atendimentos.novo') }}" class="btn ct-btn-massa">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      Novo atendimento
+    </a>
+  </div>
+  <nav class="at-abas" aria-label="Visões">
+    <a href="{{ url_for('atendimentos.lista') }}" class="{{ 'ativo' if aba == 'quadro' }}">Quadro</a>
+    <a href="{{ url_for('atendimentos.lista', ver='lista') }}" class="{{ 'ativo' if aba == 'lista' }}">Lista</a>
+    <a href="{{ url_for('atendimentos.metricas') }}" class="{{ 'ativo' if aba == 'metricas' }}">Métricas</a>
+  </nav>
+</section>
+{% include "_atendimentos_sql.html" %}

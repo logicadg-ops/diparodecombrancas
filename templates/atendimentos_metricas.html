@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Métricas de atendimento{% endblock %}
+{% block body_class %}pagina-larga{% endblock %}
+{% macro barras(dados, vazio) %}
+  {% if dados %}{% set maior = dados|map(attribute=1)|max %}
+  <div class="at-barras">{% for nome, n in dados %}
+    <span class="at-b-nome">{{ nome }}</span>
+    <span class="at-b-trilho" title="{{ nome }}: {{ n }}"><i style="width:{{ (100 * n / maior)|round(1) }}%"></i><b>{{ n }}</b></span>
+  {% endfor %}</div>
+  {% else %}<p class="muted">{{ vazio }}</p>{% endif %}
+{% endmacro %}
+{% block content %}
+  {% with aba = 'metricas' %}{% include "_atendimentos_topo.html" %}{% endwith %}
+
+  <form class="at-filtros" method="get">
+    {% for nome, i, f in atalhos %}<a class="btn-secundario {{ 'at-ativo' if i == inicio and f == fim }}" style="height:36px" href="{{ url_for('atendimentos.metricas', inicio=i, fim=f) }}">{{ nome }}</a>{% endfor %}
+    <input type="date" name="inicio" value="{{ inicio }}" aria-label="De"> <span class="muted">até</span>
+    <input type="date" name="fim" value="{{ fim }}" aria-label="Até">
+    <button type="submit">Aplicar</button>
+  </form>
+
+  <section class="kpis at-kpis-3">
+    <div class="kpi"><div class="kpi-label">Recebidos</div><div class="kpi-valor">{{ m.recebidos }}</div><div class="kpi-rodape">no período</div></div>
+    <div class="kpi"><div class="kpi-label">Encerrados</div><div class="kpi-valor">{{ m.encerrados }}</div><div class="kpi-rodape">{{ m.resolvidos }} resolvido{{ 's' if m.resolvidos != 1 }}</div></div>
+    <div class="kpi"><div class="kpi-label">Respondidos em até {{ meta_resposta }} h</div><div class="kpi-valor">{{ m.pct_meta ~ '%' if m.pct_meta is not none else '—' }}</div><div class="kpi-rodape">{{ m.na_meta }} de {{ m.avaliados }} pedidos</div></div>
+    <div class="kpi"><div class="kpi-label">Em aberto agora</div><div class="kpi-valor">{{ resumo.abertos }}</div><div class="kpi-rodape">{{ resumo.atrasados }} com resposta atrasada</div></div>
+    <div class="kpi"><div class="kpi-label">Tempo até a 1ª resposta</div><div class="kpi-valor">{{ m.mediana_resposta }}</div><div class="kpi-rodape">mediana</div></div>
+    <div class="kpi"><div class="kpi-label">Tempo até encerrar</div><div class="kpi-valor">{{ m.mediana_conclusao }}</div><div class="kpi-rodape">mediana</div></div>
+  </section>
+
+  <div class="cartao">
+    <h3>Recebidos e encerrados por semana</h3>
+    <p class="at-legenda"><span><i style="background:#2a78d6"></i>Recebidos</span><span><i style="background:#1baf7a"></i>Encerrados</span></p>
+    {% set topo = [m.semanas|map(attribute='recebidos')|max, m.semanas|map(attribute='encerrados')|max, 1]|max %}
+    <div class="at-semanas">
+      {% for s in m.semanas %}
+      <div class="at-semana" title="{{ s.de.strftime('%d/%m') }} a {{ s.ate.strftime('%d/%m') }}: {{ s.recebidos }} recebidos, {{ s.encerrados }} encerrados">
+        <div class="at-cols">
+          <span><b>{{ s.recebidos or '' }}</b><i style="height:{{ (150 * s.recebidos / topo)|round }}px;background:#2a78d6"></i></span>
+          <span><b>{{ s.encerrados or '' }}</b><i style="height:{{ (150 * s.encerrados / topo)|round }}px;background:#1baf7a"></i></span>
+        </div>
+        <small>{{ s.de.strftime('%d/%m') }}</small>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="at-metades">
+    <div class="cartao"><h3>Motivos dos pedidos recebidos</h3>{{ barras(m.por_motivo, 'Nenhum pedido no período.') }}</div>
+    <div class="cartao"><h3>Resultado dos encerrados</h3>{{ barras(m.por_desfecho, 'Nenhum atendimento encerrado no período.') }}</div>
+  </div>
+
+  <div class="ct-tabela-wrap">
+    <table>
+      <thead><tr><th>Responsável</th><th class="num">Em aberto agora</th><th class="num">Encerrados no período</th><th class="num">1ª resposta (mediana)</th><th class="num">Até encerrar (mediana)</th></tr></thead>
+      <tbody>{% for e in m.equipe %}<tr><td>{{ e.nome }}</td><td class="num">{{ e.abertos }}</td><td class="num">{{ e.encerrados }}</td><td class="num">{{ e.resposta }}</td><td class="num">{{ e.conclusao }}</td></tr>
+      {% else %}<tr><td colspan="5" class="ct-vazio">Nenhum atendimento tem responsável ainda.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="muted">Tempos em horas corridas, contando noites e fins de semana. A mediana é o valor do meio: metade dos casos levou menos, metade levou mais. Cancelados não entram na meta de resposta, e testes não entram em nenhuma métrica.</p>
+{% endblock %}

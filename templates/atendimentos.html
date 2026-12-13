@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Atendimentos{% endblock %}
+{% block body_class %}pagina-larga{% endblock %}
+{% macro classe_sit(s) %}at-sit at-sit-{{ {'Aguardando':'novo','Em andamento':'and','Aguardando morador':'mor','Encerrado':'fim'}.get(s, 'outro') }}{% endmacro %}
+{% block content %}
+  {% with aba = ver %}{% include "_atendimentos_topo.html" %}{% endwith %}
+
+  <section class="kpis">
+    <div class="kpi"><div class="kpi-label">Em aberto</div><div class="kpi-valor">{{ resumo.abertos }}</div><div class="kpi-rodape">{{ resumo.sem_responsavel }} sem responsável</div></div>
+    <div class="kpi"><div class="kpi-label">Sem primeira resposta</div><div class="kpi-valor">{{ resumo.sem_resposta }}</div><div class="kpi-rodape">nenhuma resposta registrada</div></div>
+    <div class="kpi"><div class="kpi-label">Resposta atrasada</div><div class="kpi-valor {{ 'at-perigo' if resumo.atrasados }}">{{ resumo.atrasados }}</div><div class="kpi-rodape">há mais de {{ meta_resposta }} h sem resposta</div></div>
+    <div class="kpi"><div class="kpi-label">Contatos para hoje</div><div class="kpi-valor">{{ resumo.retornos }}</div><div class="kpi-rodape">combinados para hoje ou vencidos</div></div>
+  </section>
+
+  <div class="at-filtros">
+    <div class="busca">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="search" id="at-busca" placeholder="Buscar nome, telefone, condomínio…" autocomplete="off" aria-label="Buscar">
+    </div>
+    {% if ver == 'lista' %}
+    <select id="at-sit" aria-label="Situação">
+      <option value="abertas">Em aberto</option><option value="">Todas as situações</option>
+      {% for s in situacoes %}<option>{{ s }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select id="at-mot" aria-label="Motivo"><option value="">Todos os motivos</option>{% for m in motivos %}<option>{{ m }}</option>{% endfor %}</select>
+    <select id="at-resp" aria-label="Responsável"><option value="">Todos os responsáveis</option><option value="-">Sem responsável</option>{% for x in atendentes %}<option>{{ x }}</option>{% endfor %}</select>
+  </div>
+
+  {% macro attrs(i) %}data-item data-busca="{{ (i.nome ~ ' ' ~ i.fone ~ ' ' ~ i.fone_legivel ~ ' ' ~ i.local ~ ' ' ~ i.assunto)|lower }}" data-mot="{{ i.motivo_nome }}" data-resp="{{ i.atendente or '-' }}" data-sit="{{ i.situacao }}" data-aberta="{{ '1' if i.aberta else '0' }}"{% endmacro %}
+
+  {% if ver == 'quadro' %}
+  <div class="at-quadro">
+    {% for nome, cartoes in colunas %}
+    <section class="at-coluna">
+      <h3><span class="{{ classe_sit(nome) }}">{{ 'Encerrados (30 dias)' if nome == 'Encerrado' else nome }}</span><span class="at-cont">{{ cartoes|length }}</span></h3>
+      {% for i in cartoes %}
+      <a class="at-card" href="{{ url_for('atendimentos.ver', id_=i.id) }}" {{ attrs(i) }}>
+        <span class="at-card-topo"><strong>{{ i.nome|truncate(42) }}</strong>{% if i.prioridade == 'Alta' %}<span class="at-tag at-tag-alta">Alta</span>{% endif %}</span>
+        <span class="at-card-motivo">{{ i.motivo_nome }}</span>
+        <span class="at-card-assunto">{{ i.assunto|truncate(110) }}</span>
+        {% if i.local %}<span class="at-card-local">{{ i.local|truncate(60) }}</span>{% endif %}
+        <span class="at-card-pe">
+          {% if i.aberta %}<span class="{{ 'at-perigo' if i.resposta_atrasada or i.conclusao_atrasada }}">há {{ i.h_aberto|duracao }}{{ ' sem resposta' if i.sem_resposta }}</span>
+          {% else %}<span>{{ i.desfecho or 'Encerrado' }} em {{ i.encerrado_em.strftime('%d/%m') }}</span>{% endif %}
+          <span>{{ (i.atendente or 'sem responsável').split('@')[0] }}</span>
+        </span>
+        {% if i.proximo_contato and i.aberta %}<span class="at-card-ret {{ 'at-perigo' if i.retorno_vencido }}">Contato em {{ i.proximo_contato.strftime('%d/%m') }}</span>{% endif %}
+      </a>
+      {% else %}<p class="at-vazio">Nenhum atendimento.</p>{% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="ct-tabela-wrap">
+    <table>
+      <thead><tr><th>Abertura</th><th>Contato</th><th>Pedido</th><th>Situação</th><th>Responsável</th><th>1ª resposta</th><th>Encerramento</th></tr></thead>
+      <tbody>
+      {% for i in itens %}
+        <tr {{ attrs(i) }}>
+          <td style="white-space:nowrap">{{ i.aberto_em|datahora }}<span class="cad-id">nº {{ i.id }}</span></td>
+          <td><a class="ct-nome" href="{{ url_for('atendimentos.ver', id_=i.id) }}">{{ i.nome|truncate(42) }}</a><br><span class="muted">{{ i.fone_legivel }}</span></td>
+          <td><strong>{{ i.motivo_nome }}</strong><br><span class="muted">{{ i.assunto|truncate(90) }}</span></td>
+          <td style="white-space:nowrap"><span class="{{ classe_sit(i.situacao) }}">{{ i.situacao }}</span></td>
+          <td>{{ (i.atendente or '—').split('@')[0] }}</td>
+          <td style="white-space:nowrap">{% if i.respondido_em %}{{ i.respondido_em|datahora }}<br><span class="muted">em {{ i.h_resposta|duracao }}</span>{% elif i.resposta_atrasada %}<span class="at-perigo">atrasada</span>{% else %}—{% endif %}</td>
+          <td style="white-space:nowrap">{% if i.encerrado_em %}{{ i.encerrado_em|datahora }}<br><span class="muted">{{ i.desfecho or '' }}</span>{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      <tr id="at-nada" hidden><td colspan="7" class="ct-vazio">Nenhum atendimento com esses filtros.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const itens = document.querySelectorAll('[data-item]');
+      function filtrar() {
+        const q = $('at-busca').value.trim().toLowerCase(), sit = $('at-sit') ? $('at-sit').value : '';
+        let n = 0;
+        itens.forEach((e) => {
+          const d = e.dataset;
+          const ok = (!q || d.busca.includes(q)) && (!$('at-mot').value || d.mot === $('at-mot').value) &&
+            (!$('at-resp').value || d.resp === $('at-resp').value) &&
+            (!sit || (sit === 'abertas' ? d.aberta === '1' : d.sit === sit));
+          e.hidden = !ok; if (ok) n++;
+        });
+        if ($('at-nada')) $('at-nada').hidden = n > 0;
+        document.querySelectorAll('.at-coluna').forEach((c) => {
+          c.querySelector('.at-cont').textContent = c.querySelectorAll('[data-item]:not([hidden])').length;
+        });
+      }
+      ['at-busca', 'at-sit', 'at-mot', 'at-resp'].forEach((id) => $(id) && $(id).addEventListener('input', filtrar));
+      filtrar();
+    })();
+  </script>
+{% endblock %}
