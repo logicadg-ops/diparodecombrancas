@@ -47,7 +47,7 @@
         <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         <input type="search" id="bb-busca" placeholder="Buscar por assunto ou resposta…" autocomplete="off">
       </div>
-      <select id="bb-cond">
+      <select id="bb-cond" data-busca="Digite o nome ou o ID do condomínio…">
         <option value="">Todos os condomínios</option>
         <option value="geral" {% if filtro == 'geral' %}selected{% endif %}>Geral (todos)</option>
         {% for c in condominios %}

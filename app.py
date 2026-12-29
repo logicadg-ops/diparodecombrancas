@@ -324,7 +324,16 @@ def _dados_unidade_do_formulario():
     for campo in importacao_unidades.CAMPOS_TEXTO:
         dados[campo] = request.form.get(campo, "").strip() or None
     dados[importacao_unidades.CAMPO_BOOLEANO] = request.form.get("alugado") == "on"
+    dados["whatsapp_autorizado"] = request.form.get("whatsapp_autorizado") == "on"
     return dados
+
+
+def _telefones_whatsapp_formatados(unidade_row):
+    """Celulares válidos da unidade, já formatados pra exibir na tela."""
+    return [
+        whatsapp_service.formatar_telefone(t)
+        for t in whatsapp_service.telefones_da_unidade(unidade_row)
+    ]
 
 
 @app.route("/condominios/<int:condominio_id>/unidades")
@@ -385,12 +394,16 @@ def editar_unidade_cadastro(condominio_id, id_unidade):
             return render_template(
                 "unidade_form.html", condominio=condominio,
                 unidade={**unidade, **dados}, modo="editar",
+                telefones_whatsapp=_telefones_whatsapp_formatados({**unidade, **dados}),
             )
         supabase_client.atualizar_unidade_por_id(id_unidade, dados)
         flash(f"Unidade {dados['unidade']} atualizada.", "success")
         return redirect(url_for("listar_unidades_cadastro", condominio_id=condominio_id))
 
-    return render_template("unidade_form.html", condominio=condominio, unidade=unidade, modo="editar")
+    return render_template(
+        "unidade_form.html", condominio=condominio, unidade=unidade, modo="editar",
+        telefones_whatsapp=_telefones_whatsapp_formatados(unidade),
+    )
 
 
 @app.route("/condominios/<int:condominio_id>/unidades/importar", methods=["GET", "POST"])
@@ -438,21 +451,43 @@ def importar_unidades(condominio_id):
 
 @app.route("/condominio/<int:condominio_id>")
 def ver_condominio(condominio_id):
+    """Tela de boletos ao vivo. Abre só com os filtros: a consulta à Condomob
+    (uma chamada por unidade, demorada) só roda quando o usuário clica em
+    "Buscar taxas" (?buscar=1)."""
     condominio = supabase_client.get_condominio(condominio_id)
     if not condominio:
         flash("Condomínio não encontrado.", "error")
         return redirect(url_for("index"))
 
-    unidades = supabase_client.get_unidades(condominio_id)
-    marcar_unidades_com_cobranca(condominio_id, unidades)
-    meses = sorted({m for u in unidades for m in u["meses_vencimento"]})
-    mes_selecionado = request.args.get("mes", "")
+    mes_selecionado = request.args.get("mes", "").strip()
+    if len(mes_selecionado) != 7 or mes_selecionado[4] != "-":
+        mes_selecionado = ""
+    filtro_unidade = request.args.get("unidade", "").strip()
+    buscou = request.args.get("buscar") == "1"
+
+    unidades = []
+    if buscou:
+        unidades = supabase_client.get_unidades(condominio_id)
+        if filtro_unidade:
+            termo = filtro_unidade.lower()
+            unidades = [u for u in unidades if termo in (u.get("unidade") or "").lower()]
+        marcar_unidades_com_cobranca(condominio_id, unidades)
+        if mes_selecionado:
+            # Só quem tem boleto do mês escolhido.
+            for u in unidades:
+                u["tem_cobranca"] = mes_selecionado in u["meses_vencimento"]
+
+    ano_atual = date.today().year
     return render_template(
         "condominio.html",
         condominio=condominio,
         unidades=unidades,
-        meses=meses,
+        buscou=buscou,
         mes_selecionado=mes_selecionado,
+        filtro_unidade=filtro_unidade,
+        meses_nomes=MESES_NOMES,
+        anos=list(range(ano_atual - 1, ano_atual + 2)),
+        ano_atual=ano_atual,
         condominios=supabase_client.get_condominios(),
         whatsapp_ativo=whatsapp_service.whatsapp_configurado(),
     )
@@ -557,9 +592,7 @@ def lista_whatsapp(condominio_id):
         return redirect(url_for("lista_whatsapp", condominio_id=condominio_id, voltar=voltar))
 
     for u in unidades:
-        u["telefones_whatsapp"] = [
-            whatsapp_service.formatar_telefone(t) for t in whatsapp_service.telefones_da_unidade(u)
-        ]
+        u["telefones_whatsapp"] = _telefones_whatsapp_formatados(u)
     coluna_existe = not unidades or any("whatsapp_autorizado" in u for u in unidades)
     destinos_voltar = {"2via": "ver_condominio_2via", "vivo": "ver_condominio"}
     return render_template(

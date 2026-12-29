@@ -40,6 +40,25 @@
         <input type="text" name="fone2" value="{{ unidade.fone2 or '' }}">
       </label>
 
+      <div class="toggle-bloco">
+        <label class="toggle">
+          <input type="checkbox" name="whatsapp_autorizado" role="switch"
+                 {% if unidade.whatsapp_autorizado %}checked{% endif %}>
+          <span class="toggle-trilho" aria-hidden="true"></span>
+          <span class="toggle-texto">Lista de envio por WhatsApp</span>
+        </label>
+        <p class="toggle-ajuda">
+          {% if modo == "nova" %}
+            Ligado: a unidade recebe o boleto por WhatsApp nos celulares dos telefones 1 e 2.
+          {% elif telefones_whatsapp %}
+            Ligado: recebe o boleto por WhatsApp em {{ telefones_whatsapp|join(" / ") }}.
+          {% else %}
+            Sem celular válido nos telefones 1 e 2: mesmo ligada, a unidade não recebe por WhatsApp.
+          {% endif %}
+          Só ligue para quem autorizou receber pelo WhatsApp.
+        </p>
+      </div>
+
       <h3>Inquilino</h3>
       <label>Nome:
         <input type="text" name="inquilono" value="{{ unidade.inquilono or '' }}" class="input-largo">

@@ -23,7 +23,7 @@
     </label>
     <label>
       Condomínio
-      <select name="condominio">
+      <select name="condominio" data-busca="Digite o nome ou o ID do condomínio…">
         <option value="">Todos</option>
         {% for c in condominios %}
           <option value="{{ c.id }}" {% if condominio_id == c.id|string %}selected{% endif %}>{{ c.nome }}</option>

@@ -350,3 +350,49 @@ input[type="datetime-local"] { height: 36px; padding: 0 .75rem; font: 400 14px i
   .at-linha { grid-template-columns: 1fr; } .at-filtros select { max-width: none; flex: 1; }
 }
 @media (min-width: 901px) { .at-kpis-3 { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---------- Toggle (switch) ---------- */
+.toggle-bloco { display: grid; gap: .35rem; }
+.form-coluna label.toggle, label.toggle {
+  display: inline-flex; flex-direction: row; align-items: center; gap: .6rem;
+  width: auto; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text);
+}
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle-trilho {
+  position: relative; flex: none; width: 40px; height: 22px; border-radius: 999px;
+  background: var(--border); transition: background .15s;
+}
+.toggle-trilho::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .25);
+  transition: transform .15s;
+}
+.toggle input:checked + .toggle-trilho { background: var(--ok); }
+.toggle input:checked + .toggle-trilho::after { transform: translateX(18px); }
+.toggle input:focus-visible + .toggle-trilho { outline: 2px solid var(--brand); outline-offset: 2px; }
+.toggle-ajuda { margin: 0; font-size: 13px; color: var(--muted); max-width: 60ch; }
+
+/* ---------- Seletor com busca (select[data-busca]) ---------- */
+.busca-select { position: relative; min-width: 260px; max-width: 100%; }
+.busca-select > input { width: 100%; padding-right: 2rem; }
+.busca-select::after {
+  content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg); pointer-events: none;
+}
+.busca-select > select { display: none !important; }
+.busca-select-lista {
+  position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 4px);
+  margin: 0; padding: .25rem; list-style: none; max-height: 300px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop); font-size: 14px; font-weight: 400; color: var(--text);
+}
+.busca-select-lista li { padding: .45rem .6rem; border-radius: 6px; cursor: pointer; }
+.busca-select-lista li.ativo { background: var(--neutral-bg); }
+.busca-select-lista li[aria-selected="true"] { font-weight: 600; color: var(--brand); }
+.busca-select-lista li.busca-select-vazio { color: var(--muted); cursor: default; }
+
+/* Boletos ao vivo: filtros de busca */
+.ct-campo.ct-campo-curto { min-width: 130px; }
+.ct-campo.ct-campo-curto select { min-width: 130px; }
+.ct-aguardando { padding: 2rem 1rem; text-align: center; color: var(--muted); }

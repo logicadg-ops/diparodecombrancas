@@ -17,7 +17,7 @@
     <div class="ct-painel-linha">
       <label class="ct-campo">
         <span>Trocar de condomínio</span>
-        <select id="seletor-condominio">
+        <select id="seletor-condominio" data-busca="Digite o nome ou o ID do condomínio…">
           {% for c in condominios %}
             <option value="{{ c.id }}" {% if c.id == condominio.id %}selected{% endif %}>
               {{ c.nome }}{% if c.status %} ({{ c.status }}){% endif %}
@@ -29,38 +29,76 @@
     <script>
       document.getElementById('seletor-condominio').addEventListener('change', (ev) => {
         const baseUrl = "{{ url_for('ver_condominio', condominio_id=0) }}";
-        window.location.href = baseUrl.replace('/0', '/' + ev.target.value);
+        const url = baseUrl.replace('/0', '/' + ev.target.value);
+        const mes = {{ mes_selecionado|tojson }};
+        window.location.href = mes ? url + '?mes=' + mes : url;
       });
     </script>
 
-    <div class="ct-painel-linha ct-filtros">
+    <form method="get" id="form-busca" class="ct-painel-linha ct-filtros">
+      <input type="hidden" name="buscar" value="1">
+      <input type="hidden" name="mes" id="campo-mes">
       <label class="ct-campo">
         <span>Unidade</span>
-        <input type="text" id="filtro-unidade" placeholder="ex: 01-LT-001">
+        <input type="text" name="unidade" id="filtro-unidade" value="{{ filtro_unidade }}"
+               placeholder="ex: 01-LT-001 (vazio = todas)">
       </label>
-      <label class="ct-campo">
+      <label class="ct-campo ct-campo-curto">
         <span>Mês de vencimento</span>
-        <select id="filtro-mes">
+        <select id="busca-mes">
           <option value="">Todos</option>
-          {% for m in meses %}
-            <option value="{{ m }}" {% if m == mes_selecionado %}selected{% endif %}>{{ m }}</option>
+          {% for m in meses_nomes %}
+            {% set mm = "%02d"|format(loop.index) %}
+            <option value="{{ mm }}" {% if mes_selecionado[5:] == mm %}selected{% endif %}>{{ m }}</option>
           {% endfor %}
         </select>
       </label>
-      <label class="ct-campo">
-        <span>Enviar por</span>
-        <select id="canal-envio">
-          <option value="email">E-mail</option>
-          <option value="whatsapp" {% if not whatsapp_ativo %}disabled{% endif %}>WhatsApp{% if not whatsapp_ativo %} (não configurado){% endif %}</option>
-          <option value="ambos" {% if not whatsapp_ativo %}disabled{% endif %}>E-mail e WhatsApp</option>
+      <label class="ct-campo ct-campo-curto">
+        <span>Ano</span>
+        <select id="busca-ano">
+          {% set ano_sel = (mes_selecionado[:4] or ano_atual|string) %}
+          {% for a in anos %}
+            <option value="{{ a }}" {% if a|string == ano_sel %}selected{% endif %}>{{ a }}</option>
+          {% endfor %}
         </select>
       </label>
-      <form id="form-enviar-massa" class="ct-form-massa">
-        <button type="submit" class="ct-btn-massa">Enviar boletos em massa</button>
-      </form>
-    </div>
+      <button type="submit" id="btn-buscar" class="ct-btn-massa">Buscar taxas</button>
+    </form>
+    <script>
+      document.getElementById('form-busca').addEventListener('submit', () => {
+        const mes = document.getElementById('busca-mes').value;
+        const ano = document.getElementById('busca-ano').value;
+        const campoMes = document.getElementById('campo-mes');
+        campoMes.value = mes ? ano + '-' + mes : '';
+        if (!campoMes.value) campoMes.disabled = true;  // sem "mes=" vazio na URL
+        const botao = document.getElementById('btn-buscar');
+        botao.disabled = true;
+        botao.textContent = 'Buscando na Condomob…';
+      });
+    </script>
+
+    {% if buscou %}
+      <div class="ct-painel-linha">
+        <label class="ct-campo">
+          <span>Enviar por</span>
+          <select id="canal-envio">
+            <option value="email">E-mail</option>
+            <option value="whatsapp" {% if not whatsapp_ativo %}disabled{% endif %}>WhatsApp{% if not whatsapp_ativo %} (não configurado){% endif %}</option>
+            <option value="ambos" {% if not whatsapp_ativo %}disabled{% endif %}>E-mail e WhatsApp</option>
+          </select>
+        </label>
+        <form id="form-enviar-massa" class="ct-form-massa">
+          <button type="submit" class="ct-btn-massa">Enviar boletos em massa</button>
+        </form>
+      </div>
+    {% endif %}
   </section>
 
+  {% if not buscou %}
+    <p class="ct-vazio ct-aguardando">
+      Escolha os filtros acima e clique em <strong>Buscar taxas</strong> para consultar os boletos em aberto na Condomob.
+    </p>
+  {% else %}
   <p id="total-unidades" class="total-destaque"></p>
   <div class="selecao-envio">
     <button type="button" id="btn-selecionar-todos">Selecionar todos</button>
@@ -105,7 +143,7 @@
               {% if not u.whatsapp_autorizado %}<br><span class="muted">fora da lista de WhatsApp</span>{% endif %}
             </td>
             <td class="ct-acoes">
-              <a href="{{ url_for('ver_boleto', condominio_id=condominio.id, unidade=u.unidade) }}" class="btn-ver-boleto">Ver boleto</a>
+              <a href="{{ url_for('ver_boleto', condominio_id=condominio.id, unidade=u.unidade, mes=mes_selecionado or None) }}" class="btn-ver-boleto">Ver boleto</a>
               <form method="post" class="form-enviar-unidade"
                     action="{{ url_for('enviar_individual', condominio_id=condominio.id, unidade=u.unidade) }}">
                 <button type="submit" class="btn-enviar-unidade">Enviar boleto</button>
@@ -113,7 +151,9 @@
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="8" class="ct-vazio">Nenhuma unidade com boleto em aberto para este condomínio.</td></tr>
+          <tr><td colspan="8" class="ct-vazio">
+            Nenhuma unidade com boleto em aberto{% if mes_selecionado %} com vencimento em {{ mes_selecionado[5:] }}/{{ mes_selecionado[:4] }}{% endif %}{% if filtro_unidade %} para a unidade "{{ filtro_unidade }}"{% endif %}.
+          </td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -122,34 +162,25 @@
   <script src="{{ url_for('static', filename='selecao-envio.js') }}"></script>
   <script>
     const filtroUnidade = document.getElementById('filtro-unidade');
-    const filtroMes = document.getElementById('filtro-mes');
+    // Mês usado na busca: define qual boleto vai quando a unidade tem mais de um.
+    const mesSelecionado = {{ mes_selecionado|tojson }};
     const totalUnidades = document.getElementById('total-unidades');
     const linhas = document.querySelectorAll('#tabela-unidades tbody tr[data-unidade]');
     const selecao = iniciarSelecaoEnvio([...linhas]);
 
     function aplicarFiltros() {
       const unidade = filtroUnidade.value.trim().toLowerCase();
-      const mes = filtroMes.value;
       let visiveis = 0;
       linhas.forEach((tr) => {
-        const bateUnidade = !unidade || tr.dataset.unidade.includes(unidade);
-        const bateMes = !mes || tr.dataset.meses.split(' ').includes(mes);
-        const mostrar = bateUnidade && bateMes;
+        const mostrar = !unidade || tr.dataset.unidade.includes(unidade);
         tr.hidden = !mostrar;
         if (mostrar) visiveis++;
       });
       totalUnidades.textContent = `Exibindo ${visiveis} de ${linhas.length} unidades`;
-      // "Ver boleto" abre o boleto do mês filtrado (sem filtro: o mais recente).
-      document.querySelectorAll('.btn-ver-boleto').forEach((a) => {
-        const url = new URL(a.href, window.location.href);
-        if (mes) url.searchParams.set('mes', mes); else url.searchParams.delete('mes');
-        a.href = url.toString();
-      });
       selecao.atualizar();
     }
 
     filtroUnidade.addEventListener('input', aplicarFiltros);
-    filtroMes.addEventListener('change', aplicarFiltros);
     aplicarFiltros();
 
     async function enviarUnidade(form, { mostrarAlertaDeErro } = { mostrarAlertaDeErro: true }) {
@@ -161,7 +192,7 @@
       try {
         const canal = document.getElementById('canal-envio').value;
         // Com mês filtrado, envia o boleto daquele mês; sem filtro, o mais recente.
-        const params = new URLSearchParams({ canal, mes: filtroMes.value });
+        const params = new URLSearchParams({ canal, mes: mesSelecionado });
         const resp = await fetch(form.action + '?' + params.toString(), {
           method: 'POST',
           headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -206,7 +237,7 @@
         alert('Nenhuma das unidades selecionadas está marcada na lista de envio por WhatsApp.');
         return;
       }
-      const mesFiltro = filtroMes.value;
+      const mesFiltro = mesSelecionado;
       let aviso = `Enviar boletos por ${nomeCanal} para ${total} unidade(s) selecionada(s)?` +
         (mesFiltro ? `\n\nBoleto enviado: o de vencimento em ${mesFiltro.split('-').reverse().join('/')}.`
                    : '\n\nSem mês filtrado: vai o boleto de vencimento mais recente de cada unidade.');
@@ -230,4 +261,5 @@
       });
     });
   </script>
+  {% endif %}
 {% endblock %}

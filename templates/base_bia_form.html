@@ -10,7 +10,7 @@
     <form method="post" class="form-coluna">
       <label>
         Condomínio:
-        <select name="condominio" required class="input-largo">
+        <select name="condominio" required class="input-largo" data-busca="Digite o nome ou o ID do condomínio…">
           <option value="">Selecione…</option>
           <option value="geral" {% if alvo == 'geral' %}selected{% endif %}>Geral — vale para todos os condomínios</option>
           {% for c in condominios %}

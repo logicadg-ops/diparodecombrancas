@@ -7,7 +7,7 @@
       <div class="filtros">
         <label>
           Condomínio:
-          <select name="condominio_id" id="condominio_id">
+          <select name="condominio_id" id="condominio_id" data-busca="Digite o nome ou o ID do condomínio…">
             {% for c in condominios %}
               <option value="{{ c.id }}">
                 {{ c.nome }}{% if c.status %} ({{ c.status }}){% endif %}

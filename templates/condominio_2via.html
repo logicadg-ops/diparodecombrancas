@@ -16,7 +16,7 @@
   <div class="filtros">
     <label>
       Trocar de condomínio:
-      <select id="seletor-condominio">
+      <select id="seletor-condominio" data-busca="Digite o nome ou o ID do condomínio…">
         {% for c in condominios %}
           <option value="{{ c.id }}" {% if c.id == condominio.id %}selected{% endif %}>
             {{ c.nome }}{% if c.status %} ({{ c.status }}){% endif %}
