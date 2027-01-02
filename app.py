@@ -1074,8 +1074,14 @@ def upload_arquivo_2via(condominio_id):
         return redirect(url_for("index"))
 
     mes = _mes_selecionado_arquivos()
+    # O formulário da tela manda os PDFs em lotes pequenos via JavaScript,
+    # porque a Vercel recusa requisições acima de 4,5 MB (413
+    # FUNCTION_PAYLOAD_TOO_LARGE). Nesse caso respondemos em JSON.
+    via_js = request.headers.get("X-Requested-With") == "fetch"
     arquivos_enviados = request.files.getlist("arquivos")
     if not arquivos_enviados or all(f.filename == "" for f in arquivos_enviados):
+        if via_js:
+            return jsonify({"enviados": [], "ignorados": ["nenhum arquivo recebido"]}), 400
         flash("Selecione ao menos um arquivo PDF pra enviar.", "error")
         return redirect(url_for("arquivos_2via", condominio_id=condominio_id, mes=mes))
 
@@ -1093,6 +1099,9 @@ def upload_arquivo_2via(condominio_id):
             enviados.append(unidade)
         except Exception as e:
             ignorados.append(f"{arquivo.filename} (erro: {e})")
+
+    if via_js:
+        return jsonify({"enviados": enviados, "ignorados": ignorados})
 
     if enviados:
         flash(f"Enviado(s) com sucesso pro mês {mes}: {', '.join(enviados)}.", "success")

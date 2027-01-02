@@ -69,14 +69,110 @@
       Se já existir um arquivo com esse nome <strong>no mesmo mês</strong>, ele será
       substituído; arquivos de outros meses não são afetados.
     </p>
-    <p class="muted">Limite máximo: 200MB por envio (somando todos os arquivos selecionados de uma vez).</p>
-    <form method="post" action="{{ url_for('upload_arquivo_2via', condominio_id=condominio.id) }}"
+    <p class="muted">Pode selecionar quantos arquivos quiser: eles são enviados em lotes. Cada PDF pode ter no máximo 4 MB.</p>
+    <form method="post" id="form-upload" action="{{ url_for('upload_arquivo_2via', condominio_id=condominio.id) }}"
           enctype="multipart/form-data">
       <input type="hidden" name="mes" value="{{ mes }}">
-      <input type="file" name="arquivos" accept="application/pdf" multiple required>
-      <button type="submit">Enviar arquivo(s)</button>
+      <input type="file" name="arquivos" id="campo-arquivos" accept="application/pdf" multiple required>
+      <button type="submit" id="btn-upload">Enviar arquivo(s)</button>
     </form>
+    <p class="muted" id="upload-progresso" hidden></p>
   </div>
+
+  <script>
+    // A Vercel recusa requisições acima de 4,5 MB, então os PDFs vão em
+    // lotes de até 3,5 MB, um lote por vez.
+    (function () {
+      const LIMITE_LOTE = 3.5 * 1024 * 1024;
+      const LIMITE_ARQUIVO = 4 * 1024 * 1024;
+      const CHAVE_RESUMO = 'resumo-upload-2via';
+      const form = document.getElementById('form-upload');
+      const campo = document.getElementById('campo-arquivos');
+      const botao = document.getElementById('btn-upload');
+      const progresso = document.getElementById('upload-progresso');
+
+      // Mostra o resumo do envio anterior, guardado antes de recarregar a página.
+      const resumoSalvo = sessionStorage.getItem(CHAVE_RESUMO);
+      if (resumoSalvo) {
+        sessionStorage.removeItem(CHAVE_RESUMO);
+        const r = JSON.parse(resumoSalvo);
+        const lista = document.createElement('ul');
+        lista.className = 'flashes';
+        if (r.enviados.length) {
+          const li = document.createElement('li');
+          li.className = 'flash-success';
+          li.textContent = `${r.enviados.length} arquivo(s) enviado(s) com sucesso pro mês ${r.mes}: ${r.enviados.join(', ')}.`;
+          lista.appendChild(li);
+        }
+        if (r.ignorados.length) {
+          const li = document.createElement('li');
+          li.className = 'flash-error';
+          li.textContent = `Não enviado(s): ${r.ignorados.join('; ')}.`;
+          lista.appendChild(li);
+        }
+        form.closest('.cartao').before(lista);
+      }
+
+      form.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        const arquivos = Array.from(campo.files);
+        if (!arquivos.length) return;
+
+        const enviados = [];
+        const ignorados = [];
+        const lotes = [];
+        let lote = [], tamanhoLote = 0;
+        for (const f of arquivos) {
+          if (f.size > LIMITE_ARQUIVO) {
+            ignorados.push(`${f.name} (maior que 4 MB)`);
+            continue;
+          }
+          if (lote.length && tamanhoLote + f.size > LIMITE_LOTE) {
+            lotes.push(lote);
+            lote = [];
+            tamanhoLote = 0;
+          }
+          lote.push(f);
+          tamanhoLote += f.size;
+        }
+        if (lote.length) lotes.push(lote);
+
+        botao.disabled = true;
+        campo.disabled = true;
+        progresso.hidden = false;
+        const mes = form.querySelector('input[name=mes]').value;
+        let feitos = 0;
+        const total = arquivos.length - ignorados.length;
+
+        for (const l of lotes) {
+          progresso.textContent = `Enviando… ${feitos} de ${total} arquivo(s).`;
+          const dados = new FormData();
+          dados.append('mes', mes);
+          l.forEach(f => dados.append('arquivos', f, f.name));
+          try {
+            const resp = await fetch(form.action, {
+              method: 'POST',
+              body: dados,
+              headers: { 'X-Requested-With': 'fetch' },
+            });
+            if (!(resp.headers.get('content-type') || '').includes('json')) {
+              throw new Error(`HTTP ${resp.status}`);
+            }
+            const r = await resp.json();
+            enviados.push(...r.enviados);
+            ignorados.push(...r.ignorados);
+          } catch (e) {
+            l.forEach(f => ignorados.push(`${f.name} (falha no envio: ${e.message})`));
+          }
+          feitos += l.length;
+        }
+
+        progresso.textContent = `Concluído: ${enviados.length} de ${total} arquivo(s) enviado(s).`;
+        sessionStorage.setItem(CHAVE_RESUMO, JSON.stringify({ mes, enviados, ignorados }));
+        window.location.reload();
+      });
+    })();
+  </script>
 
   <p class="total-destaque">{{ arquivos|length }} arquivo(s) salvo(s) para o mês {{ mes }}</p>
 
